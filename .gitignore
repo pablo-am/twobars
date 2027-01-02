@@ -5,4 +5,3 @@ nets/
 __pycache__/
 *.pyc
 results/phase0_table.csv
-app/sample_games/*_pablo_*.json

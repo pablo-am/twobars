@@ -53,7 +53,7 @@ Minimalist, Lichess-dark-mode chess analysis pairing Stockfish's objective **EVA
 - `app/` — Frontend (`static/`), curated 1M-node showcases (`sample_games/`), and optional local FastAPI + Stockfish 19 + Maia-3 (`23M`) server (`server.py`, `analyzer.py`).
 - `docs/` & `scripts/build_static_demo.py` — Zero-cost static GitHub Pages build (`index.html`, `CNAME`, `.nojekyll`, `static/`, `samples/`).
 - `Dockerfile` & `docker-compose.yml` — One-command containerized local app setup.
-- `scripts/precompute_samples.py` — Precomputes curated Lichess showcase JSON files.
+- `scripts/precompute_showcases_max.py`, `scripts/export_browser_engine.py`, `scripts/generate_og_image.py` — Offline 1M-node showcase precomputation, browser WASM/ONNX export, and OpenGraph card generation.
 - `tests/test_app.py` & `pyproject.toml` — Dependency specification and regression test suite.
 
 ## Running TwoBars Locally

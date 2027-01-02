@@ -1,4 +1,4 @@
-"""Unit and API regression tests for the chess-eval minimalist app.
+"""Unit and API regression tests for the TwoBars minimalist app.
 
 Runnable via either:
   .venv/bin/python -m unittest discover -s tests -v
