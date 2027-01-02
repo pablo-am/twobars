@@ -1,0 +1,13 @@
+services:
+  twobars:
+    build: .
+    ports:
+      - "8765:8765"
+    environment:
+      - APP_WORKERS=4
+      - APP_MAIA3_MODEL=maia3-23m
+    volumes:
+      - hf_cache:/cache/huggingface
+
+volumes:
+  hf_cache:

@@ -1,0 +1,81 @@
+{
+  "n_total": 7314,
+  "n_main_train": 4786,
+  "n_main_test": 2036,
+  "n_opening": 492,
+  "feature_names": [
+    "logit_bm",
+    "log1p_el",
+    "elo_scaled",
+    "elo_hi",
+    "wp_win",
+    "wp_win_mid",
+    "wp_def",
+    "wp_def_mid",
+    "is_blitz",
+    "is_classical"
+  ],
+  "maia3_23m_deploy": {
+    "intercept": -2.54924,
+    "weights": {
+      "logit_bm": 0.43859,
+      "log1p_el": 0.845219,
+      "elo_scaled": -0.025801,
+      "elo_hi": -0.407099,
+      "wp_win": -0.564292,
+      "wp_win_mid": 0.329656,
+      "wp_def": 0.085561,
+      "wp_def_mid": 0.17818,
+      "is_blitz": 0.104919,
+      "is_classical": 0.063765
+    }
+  },
+  "maia3_5m_deploy": {
+    "intercept": -2.401536,
+    "weights": {
+      "logit_bm": 0.444345,
+      "log1p_el": 0.750345,
+      "elo_scaled": -0.072172,
+      "elo_hi": -0.472383,
+      "wp_win": -0.568798,
+      "wp_win_mid": 0.345071,
+      "wp_def": 0.072542,
+      "wp_def_mid": 0.195917,
+      "is_blitz": 0.103647,
+      "is_classical": 0.098746
+    }
+  },
+  "heldout_test_metrics": {
+    "maia3_23m_raw": {
+      "auc": 0.8628,
+      "brier": 0.1056,
+      "ece": 0.0253
+    },
+    "maia3_23m_cal": {
+      "auc": 0.8708,
+      "auc_ci": [
+        0.8518,
+        0.8878
+      ],
+      "brier": 0.1019,
+      "brier_ci": [
+        0.0942,
+        0.1096
+      ],
+      "ece": 0.0256,
+      "ece_ci": [
+        0.0201,
+        0.0406
+      ]
+    },
+    "maia3_5m_cal": {
+      "auc": 0.8645,
+      "auc_ci": [
+        0.846,
+        0.8826
+      ],
+      "brier": 0.1036,
+      "ece": 0.0185
+    }
+  }
+}

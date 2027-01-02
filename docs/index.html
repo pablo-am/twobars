@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TwoBars — EVAL + MISS Chess Analysis</title>
+  <link rel="icon" type="image/svg+xml" href="./static/favicon.svg?v=2" />
+  <link rel="canonical" href="https://twobars.org/" />
+  <meta name="description" content="EVAL assumes perfection. MISS assumes you're human. Pair Stockfish's EVAL bar with calibrated human MISS % at any Elo—free, open-source, 100% in your browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="TwoBars" />
+  <meta property="og:url" content="https://twobars.org/" />
+  <meta property="og:title" content="TwoBars — EVAL + MISS Chess Analysis" />
+  <meta property="og:description" content="EVAL assumes perfection. MISS assumes you're human. Pair Stockfish's EVAL bar with calibrated human MISS % at any Elo—free, open-source, 100% in your browser." />
+  <meta property="og:image" content="https://twobars.org/static/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="TwoBars chess analysis showing Stockfish EVAL at +0.00 beside a 79% human MISS bar" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="TwoBars — EVAL + MISS Chess Analysis" />
+  <meta name="twitter:description" content="EVAL assumes perfection. MISS assumes you're human. Free in-browser Stockfish EVAL + calibrated human MISS % at any Elo." />
+  <meta name="twitter:image" content="https://twobars.org/static/og-image.png" />
+  <link rel="stylesheet" href="./static/style.css?v=75" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand-block">
+        <div class="brand">
+          <h1><a class="brand-link" id="brandHomeLink" href="./"><svg class="brand-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><defs><clipPath id="tb-nav-l"><rect x="3" y="2" width="7.5" height="20" rx="1.75"/></clipPath><clipPath id="tb-nav-r"><rect x="13.5" y="2" width="7.5" height="20" rx="1.75"/></clipPath></defs><g clip-path="url(#tb-nav-l)"><rect x="3" y="2" width="7.5" height="20" fill="#4e4a45"/><rect x="3" y="12" width="7.5" height="10" fill="#f5f5f3"/></g><g clip-path="url(#tb-nav-r)"><rect x="13.5" y="2" width="7.5" height="20" fill="#3a3733"/><rect x="13.5" y="2" width="7.5" height="13.2" fill="#7c9ab8"/></g></svg><strong>TwoBars</strong></a></h1>
+        </div>
+        <p class="brand-subtitle"><strong>EVAL</strong> assumes best play. <strong>MISS</strong> shows the chance a human fails to hold it.</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="ctrl-btn btn-ghost" id="toggleHelpBtn" type="button" aria-expanded="false">How It Works</button>
+        <button class="ctrl-btn" id="toggleShowcaseBtn" type="button" aria-expanded="false">Load Showcase Game</button>
+        <button class="btn-primary" id="toggleImportBtn" type="button" aria-expanded="false">Analyze Your Game</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspaceMain">
+    <!-- Left: Board + Dual Bars (Broadcast Footprint) -->
+    <div class="board-column">
+      <div class="player-strip" id="topPlayerStrip">
+        <div class="player-id">
+          <span class="turn-dot" id="topTurnDot"></span>
+          <span class="player-name" id="topName">Black</span>
+          <span class="player-elo" id="topElo"></span>
+        </div>
+        <div class="player-right">
+          <span class="player-clock hidden" id="topClock"></span>
+        </div>
+      </div>
+
+      <div class="board-stage">
+        <div class="dual-bars">
+          <div class="vbar-wrap" title="Engine's score with best play">
+            <div class="vbar-header">Eval</div>
+            <div class="eval-bar">
+              <div class="eval-white-fill" id="evalWhiteFill"></div>
+              <div class="eval-score-label" id="evalScoreLabel">0.00</div>
+            </div>
+          </div>
+          <div class="vbar-wrap" id="missBarWrap" title="Chance a human at the chosen Elo drops ≥10% win chance">
+            <div class="vbar-header">Miss</div>
+            <div class="pressure-bar">
+              <div class="p-fill p-fill-top" id="topMissFill"></div>
+              <div class="p-fill p-fill-bot" id="botMissFill"></div>
+              <div class="p-num p-num-top" id="topMissNum"></div>
+              <div class="p-num p-num-bot" id="botMissNum"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-box">
+          <div class="board-grid" id="boardGrid"></div>
+          <div class="promo-overlay hidden" id="promoOverlay"></div>
+        </div>
+      </div>
+
+      <div class="player-strip" id="botPlayerStrip">
+        <div class="player-id">
+          <span class="turn-dot" id="botTurnDot"></span>
+          <span class="player-name" id="botName">White</span>
+          <span class="player-elo" id="botElo"></span>
+        </div>
+        <div class="player-right">
+          <span class="player-clock hidden" id="botClock"></span>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="nav-btns">
+          <button class="nav-btn nav-btn-end" id="btnFirst" type="button" aria-label="First move">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6v12"/><path d="M17 6l-6 6 6 6"/></svg>
+          </button>
+          <button class="nav-btn" id="btnPrev" type="button" aria-label="Previous move">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <button class="nav-btn" id="btnNext" type="button" aria-label="Next move">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+          <button class="nav-btn nav-btn-end" id="btnLast" type="button" aria-label="Last move">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6v12"/><path d="M7 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <button class="nav-btn nav-btn-flip" id="btnFlip" type="button" aria-label="Flip board">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3.5 7.5M7 4l3.5 3.5"/><path d="M17 8v12m0 0l3.5-3.5M17 20l-3.5-3.5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: Unified Lichess-style Analysis Panel -->
+    <div class="analysis-column">
+      <div class="card analysis-panel">
+        <div class="engine-bar">
+          <div class="engine-lines">
+            <div class="engine-line" id="evalEngineLine">
+              <label class="switch switch-sm">
+                <input type="checkbox" id="toggleEvalBar" checked />
+                <span class="switch-slider"></span>
+              </label>
+              <span class="engine-label">Eval</span>
+              <span class="engine-meta"><span id="evalSpecText">Stockfish 19 · 300k nodes</span><span class="live-status hidden" id="liveStatusTag"></span></span>
+            </div>
+            <div class="engine-line" id="missEngineLine">
+              <label class="switch switch-sm">
+                <input type="checkbox" id="toggleMissBar" checked />
+                <span class="switch-slider"></span>
+              </label>
+              <span class="engine-label">Miss</span>
+              <span class="engine-meta"><span id="missModelText">Maia-3 5M</span> · <span id="activeLensBadge">1500 Elo</span><span class="live-status hidden" id="missLiveStatusTag"></span></span>
+            </div>
+          </div>
+          <div class="engine-bar-right">
+            <span class="cached-badge hidden" id="cachedBadge">CACHED</span>
+            <button class="gear-btn" id="toggleLensSettingsBtn" type="button" aria-label="Engine &amp; bar settings" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="lens-drawer hidden" id="lensDrawer">
+          <div class="settings-section settings-controls">
+            <div class="lens-drawer-row">
+              <label class="lens-title" for="evalEngineSelect">EVAL Engine</label>
+              <select class="elo-select" id="evalEngineSelect" aria-label="EVAL engine">
+                <option value="sf19-lite" selected>Stockfish 19 Lite</option>
+              </select>
+            </div>
+            <div class="lens-drawer-row">
+              <label class="lens-title" for="missEngineSelect">MISS Engine</label>
+              <select class="elo-select" id="missEngineSelect" aria-label="MISS engine">
+                <option value="maia3-5m" selected>Maia-3 5M</option>
+              </select>
+            </div>
+            <div class="lens-drawer-row">
+              <span class="lens-title-wrap">
+                <label class="lens-title" for="eloSelect">MISS Elo</label>
+                <span class="info-tip" tabindex="0" role="note" aria-label="Uses the Lichess Elo rating scale" data-tip="Uses the Lichess Elo rating scale">i</span>
+              </span>
+              <select class="elo-select" id="eloSelect" aria-label="Choose MISS Elo (Lichess rating scale)">
+                <option value="600">600 Elo</option>
+                <option value="900">900 Elo</option>
+                <option value="1200">1200 Elo</option>
+                <option value="1500" selected>1500 Elo (default)</option>
+                <option value="1800">1800 Elo</option>
+                <option value="2100">2100 Elo</option>
+                <option value="2400">2400+ Elo</option>
+              </select>
+            </div>
+            <div class="lens-drawer-row">
+              <label class="lens-title" for="searchPresetSelect">Search</label>
+              <select class="elo-select" id="searchPresetSelect" aria-label="Choose live Stockfish search nodes">
+                <option value="fast">Fast (100k nodes)</option>
+                <option value="balanced" selected>Balanced (200k nodes)</option>
+                <option value="deep">Deep (500k nodes)</option>
+                <option value="max">Max (1M nodes)</option>
+              </select>
+            </div>
+            <div class="lens-drawer-row">
+              <label class="lens-title" for="evalLinesSelect">Lines</label>
+              <select class="elo-select" id="evalLinesSelect" aria-label="Choose number of top lines">
+                <option value="3" selected>Top 3</option>
+                <option value="5">Top 5</option>
+                <option value="8">Top 8</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-lines-box hidden" id="engineLinesBox"></div>
+
+        <div class="fullgame-bar hidden" id="fullGameBar">
+          <span class="fullgame-label"><span class="miss-spinner miss-spinner-sm" aria-hidden="true"></span><span id="fullGameProgressText">Analyzing game…</span></span>
+          <button class="ctrl-btn mini-btn" id="btnStopFullGame" type="button">Stop</button>
+        </div>
+
+        <div class="variation-bar hidden" id="variationBar">
+          <span class="variation-label" id="variationLabel">Variation</span>
+          <button class="ctrl-btn mini-btn" id="btnExitVariation" type="button">← Back to Game</button>
+        </div>
+
+        <div class="moves-scroll" id="movesList"></div>
+
+        <div class="showcase-notes hidden" id="captionStrip">
+          <div class="showcase-notes-head">
+            <span class="moments-label">Key moments</span>
+            <span class="showcase-notes-title" id="showcaseNotesTitle"></span>
+          </div>
+          <div class="moments-row hidden" id="keyMomentsRow"></div>
+          <p class="caption-text" id="captionText"></p>
+        </div>
+      </div>
+
+      <div class="deep-dive-bar">
+        <button class="ctrl-btn mode-toggle" id="toggleDeepDiveBtn" type="button" aria-expanded="false">Show Deep-Dive ▾</button>
+      </div>
+    </div>
+
+    <!-- Full-width Deep-Dive Panels (unfold below with zero layout shift) -->
+    <div class="deep-dive-stack hidden" id="deepDiveStack">
+      <div class="card">
+        <div class="section-title">
+          <span class="section-title-left">
+            <span>Lines</span>
+            <span class="info-tip" tabindex="0" role="note" aria-label="Top engine moves, top human picks, and the move played." data-tip="Top engine moves, top human picks, and the move played.">i</span>
+          </span>
+          <span class="section-sub inline-tip tip-right" tabindex="0" data-tip="Sum human pick probabilities for MISS moves, then calibrate to real-game MISS rates.">How MISS % is calculated</span>
+        </div>
+        <div class="cand-scroll">
+          <table class="cand-table">
+            <thead>
+              <tr>
+                <th>Move</th>
+                <th><span class="inline-tip tip-below" tabindex="0" data-tip="Chance a human at the chosen Elo plays this move">Human Pick %</span></th>
+                <th><span class="inline-tip tip-below" tabindex="0" data-tip="EVAL after this move is played">Eval After</span></th>
+                <th><span class="inline-tip tip-below" tabindex="0" data-tip="Other player's MISS % after this move is played">Miss After</span></th>
+                <th><span class="inline-tip tip-below tip-right" tabindex="0" data-tip="Percentage drop in the player's win chance after this move is played">Win % Drop</span></th>
+                <th><span class="inline-tip tip-below tip-right" tabindex="0" data-tip="Moves that drop ≥10% win chance (≈ 1.1 pawns near 0.00)">Miss Move?</span></th>
+              </tr>
+            </thead>
+            <tbody id="candBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="deep-dive-bottom-grid">
+        <div class="card">
+          <div class="section-title">
+            <span>EVAL &amp; MISS Timeline</span>
+            <div class="timeline-title-right">
+              <span class="section-sub" id="timelineSub">Shaded bands = ≥20% MISS</span>
+              <button class="ctrl-btn mini-btn hidden" id="btnAnalyzeFullGame" type="button">Analyze Full Game</button>
+            </div>
+          </div>
+          <div class="timeline-wrap">
+            <canvas class="timeline-canvas" id="timelineCanvas" width="820" height="200"></canvas>
+            <div class="timeline-tooltip hidden" id="timelineTooltip"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>Game Summary</span>
+          </div>
+          <table class="summary-table" id="summaryTable"></table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Analyze Full Game Settings Modal -->
+  <div class="modal-backdrop hidden" id="fullGameModal" role="dialog" aria-modal="true" aria-labelledby="fullGameModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="fullGameModalTitle">Analyze Full Game</h2>
+          <p class="modal-sub" id="fullGameModalSub">Choose analysis depth before starting.</p>
+        </div>
+        <button class="modal-close" id="closeFullGameModalBtn" type="button" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="fg-settings-list">
+          <div class="fg-setting-row">
+            <label class="fg-setting-label" for="fullGameModalEvalEngineSelect">EVAL Engine</label>
+            <select class="elo-select" id="fullGameModalEvalEngineSelect" aria-label="Full-game EVAL engine">
+              <option value="sf19-lite" selected>Stockfish 19 Lite</option>
+            </select>
+          </div>
+          <div class="fg-setting-row">
+            <label class="fg-setting-label" for="fullGameModalMissEngineSelect">MISS Engine</label>
+            <select class="elo-select" id="fullGameModalMissEngineSelect" aria-label="Full-game MISS engine">
+              <option value="maia3-5m" selected>Maia-3 5M</option>
+            </select>
+          </div>
+          <div class="fg-setting-row">
+            <span class="lens-title-wrap">
+              <label class="fg-setting-label" for="fullGameModalEloSelect">MISS Elo</label>
+              <span class="info-tip" tabindex="0" role="note" aria-label="Uses the Lichess Elo rating scale" data-tip="Uses the Lichess Elo rating scale">i</span>
+            </span>
+            <select class="elo-select" id="fullGameModalEloSelect" aria-label="MISS Elo display rating"></select>
+          </div>
+        </div>
+
+        <div class="fg-depth-section">
+          <div class="modal-section-label">Search Depth</div>
+          <div class="fg-preset-list" id="fullGamePresetList" role="radiogroup" aria-label="Full-game analysis search depth">
+            <label class="fg-preset-card" data-preset="fast">
+              <input type="radio" name="fullGamePreset" value="fast" />
+              <span class="fg-preset-top">
+                <span class="fg-preset-name">Fast</span>
+                <span class="fg-preset-nodes">100k nodes</span>
+              </span>
+              <span class="fg-preset-eta" data-eta-for="fast">~45s–1m 30s</span>
+            </label>
+            <label class="fg-preset-card" data-preset="balanced">
+              <input type="radio" name="fullGamePreset" value="balanced" checked />
+              <span class="fg-preset-top">
+                <span class="fg-preset-name">Balanced</span>
+                <span class="fg-preset-nodes">200k nodes</span>
+                <span class="fg-preset-badge">Default</span>
+              </span>
+              <span class="fg-preset-eta" data-eta-for="balanced">~1m 30s–3m</span>
+            </label>
+            <label class="fg-preset-card" data-preset="deep">
+              <input type="radio" name="fullGamePreset" value="deep" />
+              <span class="fg-preset-top">
+                <span class="fg-preset-name">Deep</span>
+                <span class="fg-preset-nodes">500k nodes</span>
+              </span>
+              <span class="fg-preset-eta" data-eta-for="deep">~3m 30s–7m</span>
+            </label>
+            <label class="fg-preset-card" data-preset="max">
+              <input type="radio" name="fullGamePreset" value="max" />
+              <span class="fg-preset-top">
+                <span class="fg-preset-name">Max</span>
+                <span class="fg-preset-nodes">1M nodes</span>
+              </span>
+              <span class="fg-preset-eta" data-eta-for="max">~7m–14m</span>
+            </label>
+          </div>
+        </div>
+
+        <p class="modal-note" id="fullGameModalNote">You can review your game while the full game analysis runs.</p>
+      </div>
+
+      <div class="modal-footer">
+        <button class="ctrl-btn" id="cancelFullGameModalBtn" type="button">Cancel</button>
+        <button class="btn-primary" id="confirmFullGameModalBtn" type="button">Start Analysis</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Showcase Games Modal -->
+  <div class="modal-backdrop hidden" id="showcaseDrawer" role="dialog" aria-modal="true" aria-labelledby="showcaseModalTitle">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="showcaseModalTitle">Showcase Games</h2>
+          <p class="modal-sub">Curated games where EVAL and MISS tell two different stories.</p>
+        </div>
+        <button class="modal-close" data-close-modal="showcaseDrawer" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body modal-body-scroll">
+        <div class="showcase-grid" id="showcaseBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- How TwoBars Works Modal -->
+  <div class="modal-backdrop hidden" id="helpDrawer" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="helpModalTitle">How TwoBars Works</h2>
+          <p class="modal-sub">EVAL assumes best play. MISS shows the chance a human fails to hold it.</p>
+        </div>
+        <button class="modal-close" data-close-modal="helpDrawer" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-grid">
+          <div class="help-item">
+            <div class="help-k">EVAL Bar</div>
+            <p><strong>EVAL</strong> is the engine's score with best play.</p>
+          </div>
+          <div class="help-item">
+            <div class="help-k">MISS Bar</div>
+            <p><strong>MISS</strong> is the chance a human at the chosen <span class="inline-tip" tabindex="0" data-tip="Uses the Lichess Elo rating scale"><strong>Elo</strong></span> drops <span class="inline-tip" tabindex="0" data-tip="≈ 1.1 pawns near 0.00"><strong>≥10% win chance</strong></span>.</p>
+          </div>
+          <div class="help-item">
+            <div class="help-k">How MISS % Is Calculated</div>
+            <p>Sum human pick probabilities for <span class="inline-tip" tabindex="0" data-tip="Moves that drop ≥10% win chance (≈ 1.1 pawns near 0.00)"><strong>MISS moves</strong></span>, then calibrate to real-game MISS rates.</p>
+          </div>
+          <div class="help-item">
+            <div class="help-k">Live Analysis Lines</div>
+            <p>The live analysis lines pair each move's EVAL with the other player's MISS % on the next move.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analyze Your Game Modal -->
+  <div class="modal-backdrop hidden" id="importDrawer" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="importModalTitle">Analyze Your Game</h2>
+          <p class="modal-sub">Runs 100% in your browser.</p>
+        </div>
+        <button class="modal-close" data-close-modal="importDrawer" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body modal-body-scroll">
+        <div class="import-fields" id="liveAnalyzeForm">
+          <div class="import-left-stack">
+            <div class="import-field">
+              <label for="lichessInput">Lichess Game URL or 8-char ID</label>
+              <input id="lichessInput" type="text" placeholder="e.g. https://lichess.org/pyRqfxay" />
+            </div>
+            <div class="import-field">
+              <label for="fenInput">Or Paste FEN Position</label>
+              <input id="fenInput" type="text" placeholder="e.g. 3rk3/5p1p/p3p1pP/1p1qP1P1/P1p5/2P1QPK1/1P6/R7 b - - 0 31" />
+            </div>
+          </div>
+          <div class="import-field import-pgn-col">
+            <label for="pgnInput">Or Paste PGN</label>
+            <textarea id="pgnInput" placeholder="[Event &quot;...&quot;] 1. e4 e5 ..."></textarea>
+          </div>
+        </div>
+        <div class="progress-strip hidden" id="progressStrip" role="status" aria-live="polite">
+          <div class="progress-label" id="progressLabel"></div>
+        </div>
+      </div>
+      <div class="modal-footer import-modal-footer">
+        <button class="ctrl-btn" id="runFullAnalyzeBtn" type="button">Analyze Full Game</button>
+        <button class="btn-primary" id="runAnalyzeBtn" type="button">Analyze Live</button>
+      </div>
+    </div>
+  </div>
+
+  <script>window.TWOBARS_STATIC = true;</script>
+  <script src="./static/pieces.js?v=12"></script>
+  <script type="module" src="./static/live_engine.js?v=14"></script>
+  <script src="./static/app.js?v=80"></script>
+</body>
+</html>

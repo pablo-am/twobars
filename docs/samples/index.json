@@ -1,0 +1,84 @@
+{
+  "samples": [
+    {
+      "id": "00_wcc2026_g5_sindarov_gukesh",
+      "title": "WCC 2026 G5 \u00b7 Sindarov\u2013Gukesh",
+      "subtitle": "Near 0.00 for moves on end until 31.f3 sets a subtle trap (20% MISS at 2710, 47% at 2100) right before Gukesh blunders 31...Qd2??.",
+      "highlight_ply": 61,
+      "meta": {
+        "event": "FIDE World Championship Match 2026",
+        "site": "Geneva, Switzerland",
+        "date": "2026.11.29",
+        "white": "Sindarov, Javokhir",
+        "black": "Gukesh D",
+        "white_elo": 2782,
+        "black_elo": 2710,
+        "result": "1-0",
+        "time_control": "120'/40m + 30'/end, 30/move from move 41",
+        "tc": "rapid",
+        "opening": "King's Indian Attack",
+        "initial_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+      }
+    },
+    {
+      "id": "01_wcc2026_g6_gukesh_sindarov",
+      "title": "WCC 2026 G6 \u00b7 Gukesh\u2013Sindarov",
+      "subtitle": "After Sindarov's 0.00 exchange sacrifice (13...Rxf3!!), Gukesh faces 31%, 66%, and 79% MISS positions before cracking on move 23.",
+      "highlight_ply": 30,
+      "meta": {
+        "event": "FIDE World Championship Match 2026",
+        "site": "Geneva, Switzerland",
+        "date": "2026.11.30",
+        "white": "Gukesh D",
+        "black": "Sindarov, Javokhir",
+        "white_elo": 2710,
+        "black_elo": 2782,
+        "result": "0-1",
+        "time_control": "120'/40m + 30'/end, 30/move from move 41",
+        "tc": "rapid",
+        "opening": "Sicilian Defense: Hyperaccelerated Dragon",
+        "initial_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+      }
+    },
+    {
+      "id": "02_wcc2026_g13_sindarov_gukesh",
+      "title": "WCC 2026 G13 \u00b7 Sindarov\u2013Gukesh",
+      "subtitle": "Must-win finale: EVAL stays near \u22120.50, yet Gukesh piles on 41%, 40%, 33%, and 42% MISS tests \u2014 Sindarov solves every one to win the title.",
+      "highlight_ply": 82,
+      "meta": {
+        "event": "FIDE World Championship Match 2026",
+        "site": "Geneva, Switzerland",
+        "date": "2026.12.10",
+        "white": "Sindarov, Javokhir",
+        "black": "Gukesh D",
+        "white_elo": 2782,
+        "black_elo": 2710,
+        "result": "1/2-1/2",
+        "time_control": "120'/40m + 30'/end, 30/move from move 41",
+        "tc": "rapid",
+        "opening": "Sicilian Defense: Alapin Variation",
+        "initial_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+      }
+    },
+    {
+      "id": "03_lichess_rapid_dr_pablo",
+      "title": "Lichess Rapid \u00b7 Dr_Pablo",
+      "subtitle": "Lichess rapid game from this site's creator (Dr_Pablo): missing a decisive tactic on move 18 but finding solace in 74% MISS probability.",
+      "highlight_ply": 34,
+      "meta": {
+        "event": "rated rapid game",
+        "site": "Lichess",
+        "date": "2026.12.22",
+        "white": "Dr_Pablo",
+        "black": "di1983",
+        "white_elo": 2004,
+        "black_elo": 1946,
+        "result": "1/2-1/2",
+        "time_control": "600+5",
+        "tc": "rapid",
+        "opening": "",
+        "initial_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+      }
+    }
+  ]
+}

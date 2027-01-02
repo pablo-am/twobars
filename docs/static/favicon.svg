@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <clipPath id="tb-l"><rect x="6.5" y="5" width="8" height="22" rx="1.75"/></clipPath>
+    <clipPath id="tb-r"><rect x="17.5" y="5" width="8" height="22" rx="1.75"/></clipPath>
+  </defs>
+  <rect x="0.5" y="0.5" width="31" height="31" rx="6" fill="#1b1a17" stroke="#34312d" stroke-width="1"/>
+  <g clip-path="url(#tb-l)">
+    <rect x="6.5" y="5" width="8" height="22" fill="#4a4641"/>
+    <rect x="6.5" y="16" width="8" height="11" fill="#f5f5f3"/>
+  </g>
+  <g clip-path="url(#tb-r)">
+    <rect x="17.5" y="5" width="8" height="22" fill="#35322e"/>
+    <rect x="17.5" y="5" width="8" height="14.5" fill="#7c9ab8"/>
+  </g>
+</svg>
