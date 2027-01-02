@@ -46,6 +46,7 @@
     timelineHoverIdx: null,
     fullGameAbortCtrl: null,
     fullGameRunning: false,
+    fullGamePaused: false,
     fullGameStartedAt: null,
     fullGameDoneAtStart: 0,
     fullGameModalPending: null, // { mode: "import", liveGame } | { mode: "existing" }
@@ -176,8 +177,9 @@
     }
     if (openedImport) {
       startSilentCalibrationIfIdle();
+      syncImportButtons();
       requestAnimationFrame(() => {
-        const input = document.getElementById("lichessInput");
+        const input = document.getElementById("importInput");
         if (input && window.innerWidth > 640) input.focus();
       });
     }
@@ -458,7 +460,7 @@
       plyObj.move_accuracy = Math.round(moveAccuracyLichess(hit.loss) * 10) / 10;
     } else if (plyObj.draw_reason) {
       plyObj.played_loss = 0.0;
-      plyObj.played_eval_str = res.eval_str || "+0.00";
+      plyObj.played_eval_str = formatDisplayEval(res.eval_str) || "0.00";
       plyObj.move_accuracy = 100.0;
     }
   }
@@ -582,11 +584,32 @@
     return { w, b };
   }
 
+  function formatDisplayEval(evalStr) {
+    if (evalStr === null || evalStr === undefined) return "";
+    const s = String(evalStr).trim();
+    if (s === "+0.00" || s === "-0.00" || s === "+0.0" || s === "-0.0") return "0.00";
+    return s;
+  }
+
+  function formatEvalBarLabel(evalStr) {
+    const s = formatDisplayEval(evalStr);
+    const m = /^([+-])(\d+\.\d+)$/.exec(s);
+    if (m) {
+      const num = Number(m[2]);
+      if (num >= 100.0) return `${m[1]}${Math.round(num)}`;
+      if (num >= 10.0) return `${m[1]}${num.toFixed(1)}`;
+    }
+    return s;
+  }
+
   function wpWhiteToEvalStr(wpWhite) {
     if (wpWhite >= 99.6) return "+9.99";
     if (wpWhite <= 0.4) return "-9.99";
     const cp = -Math.log(100.0 / wpWhite - 1.0) / 0.00368208;
-    return `${cp >= 0 ? "+" : ""}${(cp / 100.0).toFixed(2)}`;
+    if (Math.abs(cp) < 0.5) return "0.00";
+    const absStr = Math.abs(cp / 100.0).toFixed(2);
+    if (absStr === "0.00") return "0.00";
+    return `${cp > 0 ? "+" : "-"}${absStr}`;
   }
 
   function parseFenBoard(fen) {
@@ -951,15 +974,11 @@
       fillEl.style.bottom = "auto";
       fillEl.style.height = `${wpWhite}%`;
     }
-    scoreLbl.textContent = evalText;
+    scoreLbl.textContent = formatEvalBarLabel(evalText);
     const whiteWinning = wpWhite >= 50;
-    if ((!state.flipped && whiteWinning) || (state.flipped && !whiteWinning)) {
-      scoreLbl.style.bottom = "4px";
-      scoreLbl.style.top = "auto";
-    } else {
-      scoreLbl.style.top = "4px";
-      scoreLbl.style.bottom = "auto";
-    }
+    const placeBottom = (!state.flipped && whiteWinning) || (state.flipped && !whiteWinning);
+    scoreLbl.classList.toggle("eval-num-bot", placeBottom);
+    scoreLbl.classList.toggle("eval-num-top", !placeBottom);
     scoreLbl.style.color = whiteWinning ? "#111827" : "#f8fafc";
   }
 
@@ -1140,7 +1159,7 @@
     const isStreamingMiss = state.showMiss && !plyObj.precomputed_miss_after && (plyObj._missAfterCount || 0) < state.evalLines;
     box.innerHTML = rows
       .map((ln) => {
-        const evalStr = ln.eval || "—";
+        const evalStr = formatDisplayEval(ln.eval) || "—";
         const evalHtml = state.showEval
           ? `<span class="pv-eval" title="EVAL AFTER ${escapeHtml(ln.san)}: ${escapeHtml(evalStr)}">${escapeHtml(evalStr)}</span>`
           : "";
@@ -1253,12 +1272,12 @@
       if (isMateEnd) {
         setEvalBar(lastPly.mover === "w" ? 100 : 0, "#");
       } else if (ctx.terminalReason) {
-        setEvalBar(50, "+0.00");
+        setEvalBar(50, "0.00");
       } else if (lastPly.wp_mover !== null && lastPly.played_loss !== null) {
         const moverWasWhite = lastPly.mover === "w";
         const wpMoverAfter = Math.max(0, Math.min(100, lastPly.wp_mover - lastPly.played_loss));
         let wpWhiteAfter = moverWasWhite ? wpMoverAfter : 100 - wpMoverAfter;
-        let evalText = lastPly.played_eval_str || lastPly.eval_str || "+0.00";
+        let evalText = lastPly.played_eval_str || lastPly.eval_str || "0.00";
         if (evalText === "#") wpWhiteAfter = moverWasWhite ? 100 : 0;
         else if (meta.result === "1-0" && evalText.startsWith("+M")) wpWhiteAfter = 100;
         else if (meta.result === "0-1" && evalText.startsWith("-M")) wpWhiteAfter = 0;
@@ -1268,7 +1287,7 @@
       } else if (state.livePreview) {
         setEvalBar(state.livePreview.wp_white, state.livePreview.eval_str);
       } else {
-        setEvalBar(50, "+0.00");
+        setEvalBar(50, "0.00");
       }
 
       document.getElementById("topPlayerStrip").classList.remove("active-turn", "waiting-turn");
@@ -1612,7 +1631,7 @@
                 <tr class="${isPlayed ? "cand-row-played" : ""} cand-row-clickable" data-cand-uci="${escapeHtml(c.uci)}" title="Click to play ${escapeHtml(c.san)} on the board">
                   <td><strong>${escapeHtml(c.san)}</strong> ${isPlayed ? '<span style="font-size:10.5px;color:var(--accent);">(played)</span>' : ""}</td>
                   <td class="prob-pct-cell">${pct}%</td>
-                  <td><code>${escapeHtml(c.eval || "—")}</code></td>
+                  <td><code>${escapeHtml(formatDisplayEval(c.eval) || "—")}</code></td>
                   ${formatMissAfterCell(c, isStreamingMiss, doneUcis)}
                   <td>−${c.loss.toFixed(1)}%</td>
                   <td class="${cls}">${label}</td>
@@ -1659,11 +1678,11 @@
     let evalStr = "—";
     let missStr = "—";
     if (obj && obj.eval_str) {
-      evalStr = obj.eval_str;
+      evalStr = formatDisplayEval(obj.eval_str);
       const ld = obj.lenses ? (obj.lenses[state.lens] || obj.lenses.game) : null;
       if (isValidMissPly(obj, ld)) missStr = `${Math.round(ld.mover_blunder_chance * 100)}%`;
     } else if (clamped === n && plies[n - 1] && plies[n - 1].played_eval_str) {
-      evalStr = plies[n - 1].played_eval_str;
+      evalStr = formatDisplayEval(plies[n - 1].played_eval_str);
     }
 
     return { idx: clamped, moveLabel, evalStr, missStr };
@@ -1680,18 +1699,10 @@
     const plies = state.game ? state.game.plies : [];
     const n = plies.length;
     const analyzedCount = plies.filter((p) => p.lenses && p.wp_white !== null).length;
+    const fg = syncFullGameBanners();
 
-    // Show "Analyze Full Game" button on live games that have unanalyzed plies
-    const fullBtn = document.getElementById("btnAnalyzeFullGame");
     const timeSub = document.getElementById("timelineSub");
-    if (state.game && state.game.is_live && !state.game.is_scratch && analyzedCount < n) {
-      fullBtn.classList.remove("hidden");
-      fullBtn.textContent = state.fullGameRunning ? `Stop (${analyzedCount}/${n})` : "Analyze Full Game";
-      timeSub.textContent = `${analyzedCount}/${n} positions evaluated`;
-    } else {
-      fullBtn.classList.add("hidden");
-      timeSub.textContent = "Shaded bands = ≥20% MISS";
-    }
+    if (timeSub) timeSub.textContent = "Shaded bands = ≥20% MISS";
 
     const step = W / Math.max(1, n);
 
@@ -1835,25 +1846,24 @@
 
     if (!hasSummary) {
       let emptyHtml;
-      if (state.fullGameRunning) {
-        const eta = getFullGameEtaSuffix(analyzedCount, n);
-        emptyHtml = `<span class="miss-spinner miss-spinner-sm" aria-hidden="true"></span> Analyzing full game (${analyzedCount}/${n} positions${eta})…`;
-      } else if (state.game && state.game.is_scratch) {
+      if (state.game && state.game.is_scratch) {
         emptyHtml = n === 0
           ? "Play moves on the board to compute accuracy &amp; MISS summary."
           : `<span class="miss-spinner miss-spinner-sm" aria-hidden="true"></span> Calculating summary (${analyzedCount}/${n} positions)…`;
+      } else if (fg.status === "running") {
+        emptyHtml = "Waiting for full-game analysis to finish…";
+      } else if (fg.status === "paused") {
+        emptyHtml = "Resume full-game analysis above to see accuracy &amp; MISS summary.";
       } else {
-        emptyHtml = `<div>Full-game analysis required (${analyzedCount}/${n} positions evaluated).</div><div style="margin-top:8px;"><button class="ctrl-btn mini-btn" id="btnSummaryAnalyzeFull" type="button">Analyze Full Game</button></div>`;
+        emptyHtml = "Run full-game analysis above to see accuracy &amp; MISS summary.";
       }
       summaryEl.innerHTML = `
         <tbody>
-          <tr><td colspan="3" style="text-align:center;color:var(--muted);padding:20px 8px;">
+          <tr><td colspan="3" class="summary-empty-cell">
             ${emptyHtml}
           </td></tr>
         </tbody>
       `;
-      const sumBtn = document.getElementById("btnSummaryAnalyzeFull");
-      if (sumBtn) sumBtn.addEventListener("click", () => triggerExistingFullGameModal(sumBtn));
       return;
     }
 
@@ -2108,8 +2118,7 @@
 
     const pvBox = document.getElementById("engineLinesBox");
     if (pvBox) { pvBox.classList.add("hidden"); pvBox.innerHTML = ""; }
-    const fgBar = document.getElementById("fullGameBar");
-    if (fgBar) fgBar.classList.add("hidden");
+    syncFullGameBanners();
     document.getElementById("variationBar").classList.add("hidden");
     document.getElementById("captionStrip").classList.add("hidden");
     setDeepDive(false);
@@ -2153,6 +2162,7 @@
 
     const ctx = getActiveContext();
     syncEngineHeaderLines(ctx);
+    syncFullGameBanners();
     renderBoard(ctx.fen, ctx.lastMoveUci);
     renderBars(ctx);
     renderEngineLines(ctx);
@@ -2179,25 +2189,117 @@
     }
   }
 
-  function syncFullGameBar() {
-    const bar = document.getElementById("fullGameBar");
-    const txt = document.getElementById("fullGameProgressText");
-    if (!bar || !txt) return;
-    if (state.fullGameRunning && state.game && state.game.is_live) {
-      const plies = state.game.plies || [];
-      const done = plies.filter((p) => p.lenses && p.wp_white !== null).length;
-      const eta = getFullGameEtaSuffix(done, plies.length);
-      const fgLabel = getSearchConfig(state.game.full_game_preset || state.fullGameSearchPreset).label;
-      txt.textContent = eta
-        ? `Analyzing ${done}/${plies.length} positions${eta}`
-        : `Analyzing ${done}/${plies.length} positions (${fgLabel})…`;
-      bar.classList.remove("hidden");
-    } else {
-      bar.classList.add("hidden");
+  function getFullGameBannerState() {
+    const isLivePgn = Boolean(state.game && state.game.is_live && !state.game.is_scratch);
+    const plies = isLivePgn && Array.isArray(state.game.plies) ? state.game.plies : [];
+    const total = plies.length;
+    const done = total ? plies.filter((p) => p.lenses && p.wp_white !== null).length : 0;
+
+    if (!isLivePgn || total === 0 || done >= total) {
+      state.fullGamePaused = false;
+      return {
+        visible: false,
+        showTopBar: false,
+        showDeepBar: false,
+        status: "complete",
+        done,
+        total,
+        pct: 100,
+        spinner: false,
+        text: "",
+        btnLabel: "",
+      };
     }
+
+    const pct = Math.max(0, Math.min(100, (done / total) * 100));
+    if (state.fullGameRunning) {
+      const eta = getFullGameEtaSuffix(done, total);
+      const fgLabel = getSearchConfig(state.game.full_game_preset || state.fullGameSearchPreset).label;
+      const suffix = eta || ` · ${fgLabel}`;
+      return {
+        visible: true,
+        showTopBar: true,
+        showDeepBar: true,
+        status: "running",
+        done,
+        total,
+        pct,
+        spinner: true,
+        text: `Full-game analysis · ${done}/${total}${suffix}`,
+        btnLabel: "Stop",
+      };
+    }
+
+    if (state.fullGamePaused) {
+      return {
+        visible: true,
+        showTopBar: true,
+        showDeepBar: true,
+        status: "paused",
+        done,
+        total,
+        pct,
+        spinner: false,
+        text: `Full-game analysis paused · ${done}/${total}`,
+        btnLabel: "Resume",
+      };
+    }
+
+    return {
+      visible: true,
+      showTopBar: false,
+      showDeepBar: true,
+      status: "idle",
+      done,
+      total,
+      pct,
+      spinner: false,
+      text: `Full game · ${done}/${total} positions`,
+      btnLabel: "Analyze Full Game",
+    };
   }
 
-  function stopFullGameAnalysis() {
+  function applyFullGameBannerEl(el, spinnerEl, textEl, fillEl, btnEl, fg, show) {
+    if (!el) return;
+    if (!show) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.dataset.state = fg.status;
+    if (spinnerEl) spinnerEl.classList.toggle("hidden", !fg.spinner);
+    if (textEl) textEl.textContent = fg.text;
+    if (fillEl) fillEl.style.width = `${fg.pct}%`;
+    if (btnEl && !btnEl.dataset.calibrating) {
+      btnEl.textContent = fg.btnLabel;
+    }
+    el.classList.remove("hidden");
+  }
+
+  function syncFullGameBanners() {
+    const fg = getFullGameBannerState();
+    applyFullGameBannerEl(
+      document.getElementById("fullGameBar"),
+      document.getElementById("fullGameSpinner"),
+      document.getElementById("fullGameProgressText"),
+      document.getElementById("fullGameProgressFill"),
+      document.getElementById("btnFullGameAction"),
+      fg,
+      fg.showTopBar
+    );
+    applyFullGameBannerEl(
+      document.getElementById("deepDiveFullGameBar"),
+      document.getElementById("deepFullGameSpinner"),
+      document.getElementById("deepFullGameProgressText"),
+      document.getElementById("deepFullGameProgressFill"),
+      document.getElementById("btnDeepFullGameAction"),
+      fg,
+      fg.showDeepBar
+    );
+    return fg;
+  }
+
+  function stopFullGameAnalysis({ paused = false } = {}) {
+    const wasRunning = state.fullGameRunning;
     if (state.fullGameAbortCtrl) {
       state.fullGameAbortCtrl.abort();
       state.fullGameAbortCtrl = null;
@@ -2205,7 +2307,14 @@
     state.fullGameRunning = false;
     state.fullGameStartedAt = null;
     state.fullGameDoneAtStart = 0;
-    syncFullGameBar();
+    if (paused && wasRunning && state.game && state.game.is_live && !state.game.is_scratch) {
+      const plies = state.game.plies || [];
+      const done = plies.filter((p) => p.lenses && p.wp_white !== null).length;
+      state.fullGamePaused = done < plies.length;
+    } else if (!paused) {
+      state.fullGamePaused = false;
+    }
+    syncFullGameBanners();
   }
 
   async function scheduleLiveAnalysis() {
@@ -2375,6 +2484,7 @@
           if (!res || ctrl.signal.aborted || runSeq !== state.liveRunSeq || state.game !== targetGame) break;
           mergeLiveResultIntoPly(plies[i], res);
           linkAdjacentPlyOutcomes(plies, i);
+          syncFullGameBanners();
           if (state.deepDive) renderTimelineAndSummary();
         }
       }
@@ -2388,37 +2498,43 @@
     }
   }
 
-  async function toggleFullGameAnalysis() {
+  async function toggleFullGameAnalysis({ resuming = false } = {}) {
     const eng = getEngine();
     if (!eng || !state.game || !state.game.is_live) return;
 
     if (state.fullGameRunning) {
-      stopFullGameAnalysis();
-      renderTimelineAndSummary();
+      stopFullGameAnalysis({ paused: true });
+      renderAll();
+      scheduleLiveAnalysis();
       return;
     }
 
+    cancelActiveLiveWork();
     const ctrl = new AbortController();
     state.fullGameAbortCtrl = ctrl;
     state.fullGameRunning = true;
+    state.fullGamePaused = false;
     const targetGame = state.game;
     const plies = targetGame.plies;
     const meta = targetGame.meta;
-    const presetKey = state.fullGameSearchPreset || "balanced";
+    const presetKey = (resuming && targetGame.full_game_preset)
+      ? targetGame.full_game_preset
+      : (state.fullGameSearchPreset || "balanced");
     const sc = getSearchConfig(presetKey);
     targetGame.full_game_preset = presetKey;
+    state.fullGameSearchPreset = presetKey;
     state.searchPreset = presetKey;
     state.searchOverridden = false;
     state.liveOverrides = new Map();
     state.fullGameDoneAtStart = plies.filter((p) => p.lenses && p.wp_white !== null).length;
     state.fullGameStartedAt = performance.now();
-    if (!state.deepDive) {
+    if (!resuming && !state.deepDive) {
       setDeepDive(true);
       renderDeepDive(getActiveContext());
     }
-    syncFullGameBar();
+    syncFullGameBanners();
     syncEngineHeaderLines(getActiveContext());
-    renderTimelineAndSummary();
+    if (state.deepDive) renderTimelineAndSummary();
 
     try {
       for (let i = 0; i < plies.length; i++) {
@@ -2440,20 +2556,26 @@
         mergeLiveResultIntoPly(plies[i], res, presetKey, true);
         // Link adjacent plies' played_loss & played MISS AFTER for exact step-forward continuity
         linkAdjacentPlyOutcomes(plies, i);
-        syncFullGameBar();
+        syncFullGameBanners();
         if (state.deepDive) renderTimelineAndSummary();
         if ((i === state.plyIdx || i === state.plyIdx + 1) && !state.variation) renderAll();
       }
     } catch (err) {
       console.error("Full-game live analysis error:", err);
     } finally {
+      const isCurrentRun = state.fullGameAbortCtrl === ctrl;
       const finishedNormally = !ctrl.signal.aborted && state.game === targetGame;
-      state.fullGameRunning = false;
-      state.fullGameAbortCtrl = null;
-      state.fullGameStartedAt = null;
-      state.fullGameDoneAtStart = 0;
-      syncFullGameBar();
-      if (state.game === targetGame) {
+      if (isCurrentRun) {
+        state.fullGameRunning = false;
+        state.fullGameAbortCtrl = null;
+        state.fullGameStartedAt = null;
+        state.fullGameDoneAtStart = 0;
+      }
+      if (finishedNormally) {
+        state.fullGamePaused = false;
+      }
+      syncFullGameBanners();
+      if (state.game === targetGame && (isCurrentRun || finishedNormally)) {
         renderAll();
         if (finishedNormally && !state.variation) scheduleLiveAnalysis();
       }
@@ -2664,9 +2786,10 @@
       meta.white && meta.black && !(meta.white === "White" && meta.black === "Black");
     const matchupPrefix = hasNamedPlayers ? `${meta.white} vs. ${meta.black} · ` : "";
     const totalMoves = Math.ceil(totalPlies / 2);
+    const donePlies = totalPlies - remainingPlies;
     const countLabel =
       pending.mode === "existing" && remainingPlies < totalPlies
-        ? `${remainingPlies} of ${totalPlies} positions remaining`
+        ? `${donePlies}/${totalPlies} evaluated · ${remainingPlies} remaining`
         : `${totalPlies} ${totalPlies === 1 ? "position" : "positions"} (${totalMoves} ${totalMoves === 1 ? "move" : "moves"})`;
 
     const subEl = document.getElementById("fullGameModalSub");
@@ -2679,7 +2802,7 @@
 
     const noteEl = document.getElementById("fullGameModalNote");
     if (noteEl) {
-      noteEl.textContent = "You can review your game while the full game analysis runs.";
+      noteEl.textContent = "You can review your game while the full-game analysis runs.";
     }
 
     const defaultLens =
@@ -2692,7 +2815,10 @@
     state.fullGameModalPending = pending;
     modal.classList.remove("hidden");
     const confirmBtn = document.getElementById("confirmFullGameModalBtn");
-    if (confirmBtn) confirmBtn.focus({ preventScroll: true });
+    if (confirmBtn) {
+      confirmBtn.textContent = pending.mode === "existing" && state.fullGamePaused ? "Resume Analysis" : "Start Analysis";
+      confirmBtn.focus({ preventScroll: true });
+    }
   }
 
   function confirmFullGameModal() {
@@ -2760,24 +2886,45 @@
     }
   }
 
-  function syncImportButtons() {
-    const lichessVal = (document.getElementById("lichessInput")?.value || "").trim();
-    const fenVal = (document.getElementById("fenInput")?.value || "").trim();
-    const pgnVal = (document.getElementById("pgnInput")?.value || "").trim();
-    const fullBtn = document.getElementById("runFullAnalyzeBtn");
-    if (!fullBtn) return;
+  const IMPORT_DETECTED_LABELS = {
+    fen: "FEN detected",
+    pgn: "PGN detected",
+  };
+
+  function classifyCurrentImport(rawOverride) {
+    const raw = typeof rawOverride === "string"
+      ? rawOverride
+      : (document.getElementById("importInput")?.value || "");
     const eng = getEngine();
-    const isFenOnly =
-      Boolean(fenVal && !lichessVal && !pgnVal) ||
-      Boolean(!lichessVal && !fenVal && pgnVal && eng && eng.looksLikeFen(pgnVal));
-    fullBtn.disabled = isFenOnly;
+    if (eng && typeof eng.classifyImportInput === "function") {
+      return eng.classifyImportInput(raw);
+    }
+    const text = raw.trim();
+    if (!text) return { kind: "empty", value: "" };
+    return {
+      kind: "unknown",
+      value: text,
+      error: "Couldn't recognize that input. Paste a PGN or FEN position.",
+    };
+  }
+
+  function syncImportButtons() {
+    const fullBtn = document.getElementById("runFullAnalyzeBtn");
+    const pill = document.getElementById("importDetectedPill");
+    const classified = classifyCurrentImport();
+    const label = IMPORT_DETECTED_LABELS[classified.kind] || "";
+    if (pill) {
+      pill.textContent = label;
+      pill.classList.toggle("hidden", !label);
+    }
+    if (fullBtn) {
+      fullBtn.disabled = classified.kind === "fen";
+    }
   }
 
   async function loadCustomGameLive(autoAnalyzeFull = false) {
     const eng = getEngine();
-    const lichessId = document.getElementById("lichessInput").value.trim();
-    const fenInput = (document.getElementById("fenInput")?.value || "").trim();
-    const pgnInput = document.getElementById("pgnInput").value.trim();
+    const rawInput = (document.getElementById("importInput")?.value || "").trim();
     const strip = document.getElementById("progressStrip");
     const label = document.getElementById("progressLabel");
     const btn = document.getElementById("runAnalyzeBtn");
@@ -2802,26 +2949,25 @@
 
     try {
       if (!eng) throw new Error("Live browser engine is still initializing — try again in a moment.");
+      const classified = eng.classifyImportInput(rawInput);
+
+      if (classified.kind === "empty") {
+        throw new Error("Paste a PGN or FEN position.");
+      }
+      if (classified.kind === "unknown") {
+        throw new Error(classified.error || "Couldn't recognize that input. Paste a PGN or FEN position.");
+      }
+
       let liveGame = null;
       const calPromise =
-        autoAnalyzeFull && typeof eng.calibrateSpeed === "function" && !(eng.getSpeedCalibration && eng.getSpeedCalibration())
+        autoAnalyzeFull && classified.kind !== "fen" && typeof eng.calibrateSpeed === "function" && !(eng.getSpeedCalibration && eng.getSpeedCalibration())
           ? eng.calibrateSpeed({ timeoutMs: 3500 })
           : null;
 
-      if (fenInput) {
-        liveGame = eng.parseFenToLiveGame(fenInput);
-      } else if (pgnInput && eng.looksLikeFen(pgnInput)) {
-        liveGame = eng.parseFenToLiveGame(pgnInput);
+      if (classified.kind === "fen") {
+        liveGame = eng.parseFenToLiveGame(classified.value);
       } else {
-        let pgn = pgnInput;
-        if (!pgn && lichessId) {
-          showImportStatus("Fetching PGN from Lichess...");
-          pgn = await eng.fetchLichessPgn(lichessId);
-        }
-        if (!pgn) {
-          throw new Error("Enter a Lichess game URL/ID, FEN position, or PGN.");
-        }
-        liveGame = eng.parsePgnToLiveGame(pgn);
+        liveGame = eng.parsePgnToLiveGame(classified.value);
       }
 
       if (autoAnalyzeFull && liveGame.plies.length > 0 && !liveGame.is_scratch) {
@@ -2836,7 +2982,7 @@
         commitLoadedCustomGame(liveGame, null, false);
       }
     } catch (e) {
-      showImportStatus(`Error: ${e.message || e}`, true);
+      showImportStatus(e.message || String(e), true);
     } finally {
       btn.disabled = false;
       syncImportButtons();
@@ -2844,12 +2990,10 @@
   }
 
   function clearImportForm() {
-    const lichessEl = document.getElementById("lichessInput");
-    const fenEl = document.getElementById("fenInput");
-    const pgnEl = document.getElementById("pgnInput");
-    if (lichessEl) lichessEl.value = "";
-    if (fenEl) fenEl.value = "";
-    if (pgnEl) pgnEl.value = "";
+    const inputEl = document.getElementById("importInput");
+    if (inputEl) inputEl.value = "";
+    const strip = document.getElementById("progressStrip");
+    if (strip) strip.classList.add("hidden");
     syncImportButtons();
   }
 
@@ -2881,24 +3025,41 @@
   async function triggerExistingFullGameModal(btn) {
     if (!state.game || !state.game.is_live) return;
     if (state.fullGameRunning) {
-      stopFullGameAnalysis();
-      renderTimelineAndSummary();
+      stopFullGameAnalysis({ paused: true });
+      renderAll();
+      scheduleLiveAnalysis();
       return;
     }
     const eng = getEngine();
     if (eng && typeof eng.calibrateSpeed === "function" && !(eng.getSpeedCalibration && eng.getSpeedCalibration())) {
-      const prevText = btn ? btn.textContent : "Analyze Full Game";
       if (btn) {
+        btn.dataset.calibrating = "1";
         btn.disabled = true;
         btn.textContent = "Estimating…";
       }
       await eng.calibrateSpeed({ timeoutMs: 3000 });
       if (btn) {
+        delete btn.dataset.calibrating;
         btn.disabled = false;
-        btn.textContent = prevText;
       }
+      syncFullGameBanners();
     }
     openFullGameModal({ mode: "existing" });
+  }
+
+  function handleFullGameActionBtn(btn) {
+    if (!state.game || !state.game.is_live) return;
+    if (state.fullGameRunning) {
+      stopFullGameAnalysis({ paused: true });
+      renderAll();
+      scheduleLiveAnalysis();
+      return;
+    }
+    if (state.fullGamePaused) {
+      toggleFullGameAnalysis({ resuming: true });
+      return;
+    }
+    triggerExistingFullGameModal(btn);
   }
 
   async function init() {
@@ -2928,12 +3089,10 @@
     });
     document.getElementById("btnFlip").addEventListener("click", () => { state.flipped = !state.flipped; renderAll(); });
     document.getElementById("btnExitVariation").addEventListener("click", () => exitVariation());
-    const timelineFullBtn = document.getElementById("btnAnalyzeFullGame");
-    timelineFullBtn.addEventListener("click", () => triggerExistingFullGameModal(timelineFullBtn));
-    document.getElementById("btnStopFullGame").addEventListener("click", () => {
-      stopFullGameAnalysis();
-      renderTimelineAndSummary();
-    });
+    const topFgBtn = document.getElementById("btnFullGameAction");
+    if (topFgBtn) topFgBtn.addEventListener("click", () => handleFullGameActionBtn(topFgBtn));
+    const deepFgBtn = document.getElementById("btnDeepFullGameAction");
+    if (deepFgBtn) deepFgBtn.addEventListener("click", () => handleFullGameActionBtn(deepFgBtn));
 
     const fullGameModalEl = document.getElementById("fullGameModal");
     if (fullGameModalEl) {
@@ -2985,34 +3144,24 @@
     });
     document.getElementById("runAnalyzeBtn").addEventListener("click", () => loadCustomGameLive(false));
     document.getElementById("runFullAnalyzeBtn").addEventListener("click", () => loadCustomGameLive(true));
-    ["lichessInput", "fenInput"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
+    const importInputEl = document.getElementById("importInput");
+    if (importInputEl) {
+      importInputEl.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        const val = importInputEl.value;
+        const isSingleLine = !/[\r\n]/.test(val.trim());
+        const kind = classifyCurrentImport(val).kind;
+        if ((e.metaKey || e.ctrlKey) || (!e.shiftKey && isSingleLine && kind !== "pgn")) {
           e.preventDefault();
           loadCustomGameLive(false);
         }
       });
-    });
-    const importIds = ["lichessInput", "fenInput", "pgnInput"];
-    importIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener("input", () => {
-        if (el.value.trim().length > 0) {
-          importIds.forEach((otherId) => {
-            if (otherId !== id) {
-              const other = document.getElementById(otherId);
-              if (other && other.value) other.value = "";
-            }
-          });
-          const strip = document.getElementById("progressStrip");
-          if (strip) strip.classList.add("hidden");
-        }
+      importInputEl.addEventListener("input", () => {
+        const strip = document.getElementById("progressStrip");
+        if (strip) strip.classList.add("hidden");
         syncImportButtons();
       });
-    });
+    }
 
     const toggleLensDrawer = () => {
       const drawer = document.getElementById("lensDrawer");

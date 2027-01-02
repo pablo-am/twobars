@@ -6,21 +6,21 @@
   <title>TwoBars — EVAL + MISS Chess Analysis</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=2" />
   <link rel="canonical" href="https://twobars.org/" />
-  <meta name="description" content="EVAL assumes perfection. MISS assumes you're human. Pair Stockfish's EVAL bar with calibrated human MISS % at any Elo—free, open-source, 100% in your browser." />
+  <meta name="description" content="EVAL assumes perfection. MISS assumes you're human. Engine EVAL bar paired with calibrated human MISS % at any Elo — free, open-source, 100% in your browser." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="TwoBars" />
   <meta property="og:url" content="https://twobars.org/" />
   <meta property="og:title" content="TwoBars — EVAL + MISS Chess Analysis" />
-  <meta property="og:description" content="EVAL assumes perfection. MISS assumes you're human. Pair Stockfish's EVAL bar with calibrated human MISS % at any Elo—free, open-source, 100% in your browser." />
+  <meta property="og:description" content="EVAL assumes perfection. MISS assumes you're human. Engine EVAL bar paired with calibrated human MISS % at any Elo — free, open-source, 100% in your browser." />
   <meta property="og:image" content="https://twobars.org/static/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="TwoBars chess analysis showing Stockfish EVAL at +0.00 beside a 79% human MISS bar" />
+  <meta property="og:image:alt" content="TwoBars chess analysis showing an engine EVAL bar at 0.00 beside a 79% human MISS bar" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="TwoBars — EVAL + MISS Chess Analysis" />
-  <meta name="twitter:description" content="EVAL assumes perfection. MISS assumes you're human. Free in-browser Stockfish EVAL + calibrated human MISS % at any Elo." />
+  <meta name="twitter:description" content="EVAL assumes perfection. MISS assumes you're human. Engine EVAL bar paired with calibrated human MISS % at any Elo — free, open-source, 100% in your browser." />
   <meta name="twitter:image" content="https://twobars.org/static/og-image.png" />
-  <link rel="stylesheet" href="/static/style.css?v=75" />
+  <link rel="stylesheet" href="/static/style.css?v=77" />
 </head>
 <body>
   <header class="topbar">
@@ -59,7 +59,7 @@
             <div class="vbar-header">Eval</div>
             <div class="eval-bar">
               <div class="eval-white-fill" id="evalWhiteFill"></div>
-              <div class="eval-score-label" id="evalScoreLabel">0.00</div>
+              <div class="eval-score-label eval-num-bot" id="evalScoreLabel">0.00</div>
             </div>
           </div>
           <div class="vbar-wrap" id="missBarWrap" title="Chance a human at the chosen Elo drops ≥10% win chance">
@@ -195,9 +195,12 @@
 
         <div class="pv-lines-box hidden" id="engineLinesBox"></div>
 
-        <div class="fullgame-bar hidden" id="fullGameBar">
-          <span class="fullgame-label"><span class="miss-spinner miss-spinner-sm" aria-hidden="true"></span><span id="fullGameProgressText">Analyzing game…</span></span>
-          <button class="ctrl-btn mini-btn" id="btnStopFullGame" type="button">Stop</button>
+        <div class="fullgame-bar hidden" id="fullGameBar" data-state="running">
+          <div class="fullgame-bar-row">
+            <span class="fullgame-label"><span class="miss-spinner miss-spinner-sm hidden" id="fullGameSpinner" aria-hidden="true"></span><span id="fullGameProgressText">Full game</span></span>
+            <button class="ctrl-btn mini-btn" id="btnFullGameAction" type="button">Stop</button>
+          </div>
+          <div class="fullgame-progress-track" aria-hidden="true"><div class="fullgame-progress-fill" id="fullGameProgressFill"></div></div>
         </div>
 
         <div class="variation-bar hidden" id="variationBar">
@@ -249,14 +252,19 @@
         </div>
       </div>
 
+      <div class="card fullgame-card hidden" id="deepDiveFullGameBar" data-state="idle">
+        <div class="fullgame-bar-row">
+          <span class="fullgame-label"><span class="miss-spinner miss-spinner-sm hidden" id="deepFullGameSpinner" aria-hidden="true"></span><span id="deepFullGameProgressText">Full game</span></span>
+          <button class="ctrl-btn mini-btn" id="btnDeepFullGameAction" type="button">Analyze Full Game</button>
+        </div>
+        <div class="fullgame-progress-track" aria-hidden="true"><div class="fullgame-progress-fill" id="deepFullGameProgressFill"></div></div>
+      </div>
+
       <div class="deep-dive-bottom-grid">
         <div class="card">
           <div class="section-title">
             <span>EVAL &amp; MISS Timeline</span>
-            <div class="timeline-title-right">
-              <span class="section-sub" id="timelineSub">Shaded bands = ≥20% MISS</span>
-              <button class="ctrl-btn mini-btn hidden" id="btnAnalyzeFullGame" type="button">Analyze Full Game</button>
-            </div>
+            <span class="section-sub" id="timelineSub">Shaded bands = ≥20% MISS</span>
           </div>
           <div class="timeline-wrap">
             <canvas class="timeline-canvas" id="timelineCanvas" width="820" height="200"></canvas>
@@ -347,7 +355,7 @@
           </div>
         </div>
 
-        <p class="modal-note" id="fullGameModalNote">You can review your game while the full game analysis runs.</p>
+        <p class="modal-note" id="fullGameModalNote">You can review your game while the full-game analysis runs.</p>
       </div>
 
       <div class="modal-footer">
@@ -408,7 +416,7 @@
 
   <!-- Analyze Your Game Modal -->
   <div class="modal-backdrop hidden" id="importDrawer" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
-    <div class="modal-card modal-card-wide">
+    <div class="modal-card modal-card-md">
       <div class="modal-header">
         <div>
           <h2 class="modal-title" id="importModalTitle">Analyze Your Game</h2>
@@ -417,20 +425,18 @@
         <button class="modal-close" data-close-modal="importDrawer" type="button" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body modal-body-scroll">
-        <div class="import-fields" id="liveAnalyzeForm">
-          <div class="import-left-stack">
-            <div class="import-field">
-              <label for="lichessInput">Lichess Game URL or 8-char ID</label>
-              <input id="lichessInput" type="text" placeholder="e.g. https://lichess.org/pyRqfxay" />
+        <div class="import-single" id="liveAnalyzeForm">
+          <div class="import-field">
+            <div class="import-label-row">
+              <label for="importInput">PGN or FEN</label>
+              <span class="import-detected-pill hidden" id="importDetectedPill" aria-live="polite"></span>
             </div>
-            <div class="import-field">
-              <label for="fenInput">Or Paste FEN Position</label>
-              <input id="fenInput" type="text" placeholder="e.g. 3rk3/5p1p/p3p1pP/1p1qP1P1/P1p5/2P1QPK1/1P6/R7 b - - 0 31" />
-            </div>
-          </div>
-          <div class="import-field import-pgn-col">
-            <label for="pgnInput">Or Paste PGN</label>
-            <textarea id="pgnInput" placeholder="[Event &quot;...&quot;] 1. e4 e5 ..."></textarea>
+            <textarea
+              id="importInput"
+              rows="6"
+              spellcheck="false"
+              placeholder="Paste a PGN or FEN position..."
+            ></textarea>
           </div>
         </div>
         <div class="progress-strip hidden" id="progressStrip" role="status" aria-live="polite">
@@ -445,7 +451,7 @@
   </div>
 
   <script src="/static/pieces.js?v=12"></script>
-  <script type="module" src="/static/live_engine.js?v=14"></script>
-  <script src="/static/app.js?v=80"></script>
+  <script type="module" src="/static/live_engine.js?v=17"></script>
+  <script src="/static/app.js?v=86"></script>
 </body>
 </html>

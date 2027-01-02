@@ -77,6 +77,8 @@ def format_eval_white(score_white: chess.engine.Score) -> tuple[str, int | None]
             return "#", None
         return (f"+M{m}" if m > 0 else f"-M{abs(m)}"), (10000 if m > 0 else -10000)
     cp = score_white.score()
+    if cp == 0:
+        return "0.00", 0
     return f"{cp / 100.0:+.2f}", cp
 
 
@@ -85,7 +87,7 @@ def eval_str_from_wp_white(wp_white: float) -> str:
     w = min(99.5, max(0.5, wp_white))
     cp = -math.log(100.0 / w - 1.0) / 0.00368208
     if abs(cp) < 0.5:
-        cp = 0.0
+        return "0.00"
     return f"{cp / 100.0:+.2f}"
 
 
@@ -237,7 +239,7 @@ def _aux_eval(board: chess.Board, move: chess.Move, nodes: int = NODES_AUX) -> t
         if board.is_checkmate():
             return 100.0, "#"
         if board.is_game_over(claim_draw=True):
-            return 50.0, "+0.00"
+            return 50.0, "0.00"
         info = _engine.analyse(board, chess.engine.Limit(nodes=nodes), game=object())
         ev_str, _ = format_eval_white(info["score"].white())
         return win_pct(info["score"].pov(mover)), ev_str
@@ -410,7 +412,7 @@ def analyze_ply_worker(task: dict) -> dict:
     if draw_reason or n_legal == 0:
         is_mate = draw_reason == "checkmate" or board.is_checkmate()
         wp_best = 0.0 if is_mate else 50.0
-        eval_str = "#" if is_mate else "+0.00"
+        eval_str = "#" if is_mate else "0.00"
         return {
             "ply": task["ply"],
             "move_num": task["move_num"],

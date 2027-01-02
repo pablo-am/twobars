@@ -138,31 +138,39 @@ body {
 
 /* Modal Content (Showcase Games, How It Works & Analyze Your Game) */
 .hidden { display: none !important; }
-.import-fields {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 14px;
-  align-items: stretch;
-}
-@media (max-width: 600px) { .import-fields { grid-template-columns: 1fr; } }
-.import-left-stack {
+.import-single {
   display: flex;
   flex-direction: column;
-  gap: 11px;
 }
 .import-field {
   display: flex;
   flex-direction: column;
 }
-.import-pgn-col {
-  height: 100%;
+.import-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+  margin-bottom: 6px;
 }
 .import-field label {
   display: block;
   font-size: 11.5px;
   color: var(--muted);
-  margin-bottom: 5px;
+  margin-bottom: 0;
   font-weight: 600;
+}
+.import-detected-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: rgba(54, 146, 231, 0.14);
+  color: #82c4ff;
+  border: 1px solid rgba(54, 146, 231, 0.34);
+  white-space: nowrap;
 }
 .import-field input,
 .import-field textarea {
@@ -171,7 +179,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text-strong);
   border-radius: 4px;
-  padding: 8px 10px;
+  padding: 9px 11px;
   font-size: 13px;
   font-family: inherit;
   transition: border-color 0.12s ease;
@@ -182,12 +190,11 @@ body {
   border-color: var(--accent);
 }
 .import-field textarea {
-  flex: 1;
-  min-height: 110px;
-  resize: none;
+  min-height: 126px;
+  resize: vertical;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.5;
 }
 .import-modal-footer .ctrl-btn,
 .import-modal-footer .btn-primary {
@@ -608,23 +615,30 @@ body {
   background: #ffffff;
   transition: height 0.24s cubic-bezier(0.25, 0.8, 0.25, 1), top 0.24s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
-.eval-score-label {
+.eval-score-label,
+.p-num {
   position: absolute;
   left: 0;
   right: 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   font-size: 9px;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
   font-weight: 700;
-  padding: 4px 1px;
+  white-space: nowrap;
+}
+.eval-score-label {
+  letter-spacing: -0.03em;
   z-index: 4;
 }
 
 /* Full-Height Miss % Bar (0-100%, anchored to mover's side) */
 .pressure-bar {
   background: #211f1c;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 .p-fill {
   position: absolute;
@@ -639,20 +653,14 @@ body {
   transition: none;
 }
 .p-num {
-  position: absolute;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 9.5px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-  padding: 4px 0;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
   z-index: 2;
 }
-.p-num-top { top: 2px; }
-.p-num-bot { bottom: 2px; }
+.eval-num-top,
+.p-num-top { top: 6px; }
+.eval-num-bot,
+.p-num-bot { bottom: 6px; }
 
 /* Chessboard (Lichess Chessground Brown Board) */
 .board-box {
@@ -1006,26 +1014,92 @@ body {
   height: 9px;
   border-width: 1.5px;
 }
+.fullgame-bar,
+.fullgame-card {
+  position: relative;
+  overflow: hidden;
+}
 .fullgame-bar {
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.fullgame-card {
+  padding: 9px 14px 11px;
+  font-size: 12px;
+}
+.fullgame-bar-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  background: rgba(98, 153, 36, 0.14);
-  border-bottom: 1px solid rgba(98, 153, 36, 0.35);
-  font-size: 11.5px;
-  color: #c7e4a3;
-  flex-shrink: 0;
+  gap: 10px;
+  min-width: 0;
 }
 .fullgame-label {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.fullgame-label span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fullgame-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.fullgame-progress-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 0.28s ease;
+}
+.fullgame-bar[data-state="running"],
+.fullgame-card[data-state="running"] {
+  background: rgba(98, 153, 36, 0.14);
+  color: #c7e4a3;
+}
+.fullgame-bar[data-state="running"] {
+  border-bottom-color: rgba(98, 153, 36, 0.35);
+}
+.fullgame-card[data-state="running"] {
+  border-color: rgba(98, 153, 36, 0.38);
+}
+.fullgame-bar[data-state="running"] .fullgame-progress-fill,
+.fullgame-card[data-state="running"] .fullgame-progress-fill {
+  background: var(--green);
+}
+.fullgame-bar[data-state="paused"],
+.fullgame-card[data-state="paused"] {
+  background: rgba(230, 159, 0, 0.09);
+  color: #e2c98c;
+}
+.fullgame-bar[data-state="paused"] {
+  border-bottom-color: rgba(230, 159, 0, 0.28);
+}
+.fullgame-card[data-state="paused"] {
+  border-color: rgba(230, 159, 0, 0.32);
+}
+.fullgame-bar[data-state="paused"] .fullgame-progress-fill,
+.fullgame-card[data-state="paused"] .fullgame-progress-fill {
+  background: rgba(230, 159, 0, 0.72);
+}
+.fullgame-card[data-state="idle"] {
+  background: var(--panel);
+  color: var(--text);
+}
+.fullgame-card[data-state="idle"] .fullgame-progress-fill {
+  background: rgba(54, 146, 231, 0.65);
 }
 .engine-bar-right {
   display: flex;
@@ -1067,11 +1141,12 @@ body {
   font-size: 11px;
   white-space: nowrap;
 }
-.timeline-title-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+.summary-table td.summary-empty-cell {
+  text-align: center;
+  color: var(--muted);
+  padding: 26px 14px;
+  white-space: normal;
+  line-height: 1.45;
 }
 
 .gear-btn {
@@ -1902,8 +1977,8 @@ body {
     scrollbar-gutter: auto;
   }
   :root {
-    --bar-width: 26px;
-    --board-size: min(calc(100vw - 88px), 400px);
+    --bar-width: 30px;
+    --board-size: min(calc(100vw - 96px), 400px);
   }
   .topbar-main { padding: 8px 12px; gap: 6px; }
   .topbar-actions {
@@ -1923,11 +1998,12 @@ body {
   .workspace { padding: 0 10px 24px; margin-top: 10px; gap: 12px; }
   .board-column {
     width: 100%;
+    max-width: min(100%, calc(var(--board-size) + 76px));
     container-type: inline-size;
   }
   .board-stage {
     gap: 6px;
-    --board-size: min(calc(100cqi - 68px), 400px);
+    --board-size: min(calc(100cqi - 76px), 400px);
   }
   .dual-bars { gap: 6px; }
   .nav-btn-flip { flex: 0 0 48px; }

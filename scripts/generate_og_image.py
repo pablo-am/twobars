@@ -83,6 +83,9 @@ def build_html() -> str:
     side_to_move = fen.split()[1]  # 'w' -> bottom-up, 'b' -> top-down
     miss_anchor_class = "bot" if side_to_move == "w" else "top"
 
+    move_num = (SHOWCASE_PLY // 2) + 1
+    turn_label = "White to move" if side_to_move == "w" else "Black to move"
+
     favicon_svg = FAVICON_PATH.read_text(encoding="utf-8").strip()
     pieces = load_pieces()
     board_html = build_board_html(fen, last_move_uci, pieces)
@@ -97,8 +100,9 @@ def build_html() -> str:
     width: 1200px;
     height: 630px;
     overflow: hidden;
-    background: #191815;
-    font-family: "Liberation Sans", Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #161512;
+    font-family: "Inter Variable", "Inter", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Liberation Sans", sans-serif;
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
     text-rendering: geometricPrecision;
   }}
@@ -107,154 +111,189 @@ def build_html() -> str:
     width: 1200px;
     height: 630px;
     background:
-      radial-gradient(620px 440px at 94% 96%, rgba(124, 154, 184, 0.14), transparent 70%),
-      radial-gradient(480px 360px at 6% 8%, rgba(255, 255, 255, 0.025), transparent 70%),
-      #191815;
+      radial-gradient(660px 520px at 78% 54%, rgba(124, 154, 184, 0.145), transparent 72%),
+      radial-gradient(500px 360px at 10% 10%, rgba(255, 255, 255, 0.028), transparent 70%),
+      #161512;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: space-between;
-    padding: 56px 54px;
+    padding: 50px 50px;
   }}
 
   /* Left copy column */
   .left {{
     width: 492px;
-    height: 516px;
+    height: 530px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 22px 0 24px 0;
+    padding: 18px 0 12px 0;
   }}
   .brand-row {{
     display: flex;
     align-items: center;
-    gap: 17px;
+    gap: 16px;
   }}
   .brand-mark {{
-    width: 52px;
-    height: 52px;
+    width: 50px;
+    height: 50px;
     display: flex;
-    filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.45));
+    flex-shrink: 0;
+    filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.5));
   }}
   .brand-mark svg {{
-    width: 52px;
-    height: 52px;
+    width: 50px;
+    height: 50px;
     display: block;
   }}
   .brand-name {{
-    font-size: 42px;
+    font-size: 40px;
     font-weight: 800;
-    letter-spacing: -0.03em;
-    color: #f5f5f3;
+    letter-spacing: -0.035em;
+    color: #f7f6f4;
     line-height: 1;
   }}
 
   .hero {{
-    margin-top: -12px;
+    margin-top: -10px;
   }}
   .headline {{
     font-size: 35px;
     font-weight: 700;
-    line-height: 1.24;
-    letter-spacing: -0.025em;
-    color: #f5f5f3;
+    line-height: 1.22;
+    letter-spacing: -0.028em;
+    color: #f7f6f4;
     white-space: nowrap;
   }}
   .headline .miss-accent {{
-    color: #8fb1d4;
+    color: #8eb3d8;
   }}
   .subtitle {{
-    margin-top: 22px;
-    font-size: 19px;
-    font-weight: 400;
+    margin-top: 20px;
+    font-size: 20px;
+    font-weight: 420;
     line-height: 1.5;
-    letter-spacing: -0.005em;
-    color: #a6a39d;
-    max-width: 468px;
+    letter-spacing: -0.012em;
+    color: #b5b0a8;
   }}
 
   .footer-meta {{
     display: flex;
-    flex-direction: column;
-    gap: 15px;
-    align-items: flex-start;
+    align-items: center;
+    gap: 14px;
+    white-space: nowrap;
   }}
   .domain-pill {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 40px;
-    padding: 0 18px;
-    border-radius: 8px;
-    background: #262421;
-    border: 1px solid #3c3a37;
-    color: #e6e4e0;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 9px;
+    background: #252320;
+    border: 1px solid #413e3a;
+    color: #f2f0eb;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    flex-shrink: 0;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 12px rgba(0, 0, 0, 0.3);
+  }}
+  .footer-divider {{
+    width: 1px;
+    height: 19px;
+    background: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
   }}
   .meta-line {{
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 500;
-    color: #7a7772;
-    letter-spacing: 0.005em;
+    color: #9c9890;
+    letter-spacing: -0.008em;
+    white-space: nowrap;
   }}
   .meta-line .dot {{
-    margin: 0 8px;
-    opacity: 0.7;
+    margin: 0 7px;
+    opacity: 0.55;
   }}
 
   /* Right preview card */
   .card {{
-    width: 564px;
-    height: 516px;
-    background: #23211e;
-    border: 1px solid #3b3834;
+    width: 562px;
+    height: 530px;
+    background: linear-gradient(180deg, #252320 0%, #201e1b 100%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 14px;
-    padding: 20px 21px 18px 20px;
+    padding: 18px 20px 16px 20px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 24px 56px rgba(0, 0, 0, 0.55),
+      0 4px 12px rgba(0, 0, 0, 0.32);
   }}
+  .card-header {{
+    display: flex;
+    align-items: center;
+    height: 16px;
+    margin-bottom: 9px;
+  }}
+  .header-bars {{
+    display: flex;
+    gap: 9px;
+    width: 93px;
+    flex-shrink: 0;
+  }}
+  .bar-label {{
+    width: 42px;
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1;
+    color: #a39f98;
+  }}
+  .bar-label.miss {{
+    color: #8eb3d8;
+  }}
+  .board-context {{
+    flex: 1;
+    margin-left: 11px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 500;
+    color: #938f88;
+    letter-spacing: 0.005em;
+    font-variant-numeric: tabular-nums;
+  }}
+  .board-context .sep {{
+    margin: 0 5px;
+    opacity: 0.6;
+  }}
+
   .board-row {{
     display: flex;
-    align-items: flex-end;
-    gap: 12px;
+    align-items: stretch;
+    gap: 11px;
   }}
   .bars {{
     display: flex;
-    gap: 10px;
-    align-items: flex-end;
-  }}
-  .bar-col {{
-    display: flex;
-    flex-direction: column;
-    align-items: center;
     gap: 9px;
-  }}
-  .bar-label {{
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    line-height: 1;
-    color: #9e9b95;
-  }}
-  .bar-label.miss {{
-    color: #8fb1d4;
+    flex-shrink: 0;
   }}
   .bar {{
     position: relative;
     width: 42px;
     height: 416px;
-    border-radius: 3px;
+    border-radius: 4px;
     overflow: hidden;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
   }}
   .eval-bar {{
-    background: #3f3c38;
+    background: #3b3834;
     border: 1px solid rgba(255, 255, 255, 0.08);
   }}
   .eval-white {{
@@ -263,10 +302,10 @@ def build_html() -> str:
     right: 0;
     bottom: 0;
     height: {wp_white:.2f}%;
-    background: #f0f0ed;
+    background: #f3f2ef;
   }}
   .miss-bar {{
-    background: #2b2926;
+    background: #262420;
     border: 1px solid rgba(255, 255, 255, 0.10);
   }}
   .miss-fill {{
@@ -274,7 +313,8 @@ def build_html() -> str:
     left: 0;
     right: 0;
     height: {miss_pct}%;
-    background: linear-gradient(180deg, #86a3c2 0%, #6f89a5 100%);
+    background: linear-gradient(180deg, #88a8c9 0%, #6d89a6 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }}
   .miss-fill.bot {{ bottom: 0; }}
   .miss-fill.top {{ top: 0; }}
@@ -283,7 +323,7 @@ def build_html() -> str:
     left: 0;
     right: 0;
     text-align: center;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
@@ -291,28 +331,31 @@ def build_html() -> str:
   }}
   .bar-val.eval {{
     bottom: 9px;
-    color: #24221f;
+    color: #1e1c1a;
   }}
   .bar-val.miss.bot {{
     bottom: 9px;
     color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   }}
   .bar-val.miss.top {{
     top: 9px;
     color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   }}
 
   .board {{
     width: 416px;
     height: 416px;
+    flex-shrink: 0;
     display: grid;
     grid-template-columns: repeat(8, 1fr);
     grid-template-rows: repeat(8, 1fr);
-    border-radius: 3px;
+    border-radius: 4px;
     overflow: hidden;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    box-shadow:
+      0 6px 20px rgba(0, 0, 0, 0.48),
+      0 0 0 1px rgba(0, 0, 0, 0.35);
   }}
   .sq {{
     position: relative;
@@ -331,41 +374,53 @@ def build_html() -> str:
   }}
 
   .card-footer {{
+    margin-top: 13px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.065);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-top: 2px;
   }}
   .game-title {{
-    font-size: 15.5px;
-    font-weight: 700;
-    color: #d6d3ce;
-    letter-spacing: -0.01em;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #d8d5cf;
+    letter-spacing: -0.015em;
   }}
   .metrics {{
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }}
-  .eval-text {{
-    font-size: 14.5px;
+  .eval-badge {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 29px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    color: #f1f0ec;
+    font-size: 13px;
     font-weight: 700;
-    color: #f0f0ed;
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0.005em;
   }}
   .miss-badge {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 4px 9px;
-    border-radius: 5px;
-    background: rgba(124, 154, 184, 0.16);
-    border: 1px solid rgba(143, 177, 212, 0.25);
-    color: #8fb1d4;
-    font-size: 13.5px;
+    height: 29px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: rgba(124, 154, 184, 0.17);
+    border: 1px solid rgba(143, 177, 212, 0.34);
+    color: #98bce0;
+    font-size: 13px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.005em;
   }}
 </style>
 </head>
@@ -379,32 +434,35 @@ def build_html() -> str:
 
       <div class="hero">
         <div class="headline">EVAL assumes perfection.</div>
-        <div class="headline"><span class="miss-accent">MISS</span> assumes you're human.</div>
-        <div class="subtitle">Stockfish's EVAL bar paired with calibrated human MISS % at any Elo — 100% in your browser.</div>
+        <div class="headline"><span class="miss-accent">MISS</span> assumes you’re human.</div>
+        <div class="subtitle">Engine EVAL bar paired with<br />calibrated human MISS&nbsp;% at any Elo.</div>
       </div>
 
       <div class="footer-meta">
         <div class="domain-pill">twobars.org</div>
-        <div class="meta-line">Stockfish 19 + Maia-3<span class="dot">·</span>Free &amp; Open-Source</div>
+        <div class="footer-divider" aria-hidden="true"></div>
+        <div class="meta-line">Free &amp; Open-Source<span class="dot">·</span>100% in your browser</div>
       </div>
     </div>
 
     <div class="card">
+      <div class="card-header">
+        <div class="header-bars">
+          <div class="bar-label">EVAL</div>
+          <div class="bar-label miss">MISS</div>
+        </div>
+        <div class="board-context">Move {move_num}<span class="sep">·</span>{turn_label}</div>
+      </div>
+
       <div class="board-row">
         <div class="bars">
-          <div class="bar-col">
-            <div class="bar-label">EVAL</div>
-            <div class="bar eval-bar">
-              <div class="eval-white"></div>
-              <div class="bar-val eval">{eval_display}</div>
-            </div>
+          <div class="bar eval-bar">
+            <div class="eval-white"></div>
+            <div class="bar-val eval">{eval_display}</div>
           </div>
-          <div class="bar-col">
-            <div class="bar-label miss">MISS</div>
-            <div class="bar miss-bar">
-              <div class="miss-fill {miss_anchor_class}"></div>
-              <div class="bar-val miss {miss_anchor_class}">{miss_pct}%</div>
-            </div>
+          <div class="bar miss-bar">
+            <div class="miss-fill {miss_anchor_class}"></div>
+            <div class="bar-val miss {miss_anchor_class}">{miss_pct}%</div>
           </div>
         </div>
         <div class="board">
@@ -415,7 +473,7 @@ def build_html() -> str:
       <div class="card-footer">
         <div class="game-title">{data["showcase_title"]}</div>
         <div class="metrics">
-          <span class="eval-text">EVAL {eval_display}</span>
+          <span class="eval-badge">EVAL {eval_display}</span>
           <span class="miss-badge">{miss_pct}% MISS</span>
         </div>
       </div>

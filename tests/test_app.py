@@ -52,7 +52,10 @@ class TestAnalyzerMathAndParsing(unittest.TestCase):
         self.assertEqual(an.win_pct(chess.engine.Mate(-3)), 0.0)
 
     def test_eval_inverse_near_equal(self):
-        self.assertEqual(an.eval_str_from_wp_white(50.0), "+0.00")
+        self.assertEqual(an.eval_str_from_wp_white(50.0), "0.00")
+        self.assertEqual(an.format_eval_white(chess.engine.Cp(0)), ("0.00", 0))
+        self.assertEqual(an.format_eval_white(chess.engine.Cp(25)), ("+0.25", 25))
+        self.assertEqual(an.format_eval_white(chess.engine.Cp(-25)), ("-0.25", -25))
         # 10% drop from 50% -> 40% is ~-1.10 pawns
         self.assertEqual(an.eval_str_from_wp_white(40.0), "-1.10")
 

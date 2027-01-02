@@ -41,10 +41,6 @@ const MAIA_MASS = 0.94;
 const MAIA_MIN_P = 0.015;
 const MAX_OPP_MISS_CANDIDATES = 5;
 
-const RESERVED_LICHESS_PATHS = new Set([
-  "training", "analysis", "practice", "tournaments", "broadcast", "puzzles", "settings", "accounts",
-]);
-
 function resolveStaticBase() {
   return new URL("./", import.meta.url).href;
 }
@@ -70,17 +66,20 @@ export function formatEvalWhite(scoreType, scoreValMover, moverIsWhite) {
       cpWhite: signed > 0 ? 10000 : -10000,
     };
   }
+  if (signed === 0) return { evalStr: "0.00", cpWhite: 0 };
   const val = signed / 100.0;
-  const sign = signed >= 0 ? "+" : "";
-  return { evalStr: `${sign}${val.toFixed(2)}`, cpWhite: signed };
+  const absStr = Math.abs(val).toFixed(2);
+  if (absStr === "0.00") return { evalStr: "0.00", cpWhite: 0 };
+  return { evalStr: `${signed > 0 ? "+" : "-"}${absStr}`, cpWhite: signed };
 }
 
 export function evalStrFromWpWhite(wpWhite) {
   const w = Math.min(99.5, Math.max(0.5, wpWhite));
-  let cp = -Math.log(100.0 / w - 1.0) / 0.00368208;
-  if (Math.abs(cp) < 0.5) cp = 0.0;
-  const sign = cp >= 0 ? "+" : "";
-  return `${sign}${(cp / 100.0).toFixed(2)}`;
+  const cp = -Math.log(100.0 / w - 1.0) / 0.00368208;
+  if (Math.abs(cp) < 0.5) return "0.00";
+  const absStr = Math.abs(cp / 100.0).toFixed(2);
+  if (absStr === "0.00") return "0.00";
+  return `${cp > 0 ? "+" : "-"}${absStr}`;
 }
 
 export function calibrateMissProb5M(bmRaw, elRaw, elo, wpBest, tc, nLegal = 20) {
@@ -999,7 +998,7 @@ class LiveTwoBarsEngine {
       const drawReason = drawStatus ? drawStatus.reason : (isMate ? "checkmate" : "stalemate");
       const wpMover = isMate ? 0.0 : 50.0;
       const wpWhite = moverIsWhite ? wpMover : 100.0 - wpMover;
-      const evalStr = isMate ? "#" : "+0.00";
+      const evalStr = isMate ? "#" : "0.00";
       const emptyLenses = {};
       for (const lk of LENSES) {
         emptyLenses[lk] = {
@@ -1168,7 +1167,7 @@ class LiveTwoBarsEngine {
       const childKey = fenPositionKey(childChess.fen());
       if (childChess.isDraw() || (histKeyCounts.get(childKey) || 0) >= 2) {
         losses[mv] = Math.max(0.0, wpBest - 50.0);
-        evalStrs[mv] = "+0.00";
+        evalStrs[mv] = "0.00";
         continue;
       }
       const auxLines = await this.sf.search({
@@ -1367,33 +1366,65 @@ class LiveTwoBarsEngine {
   }
 
   // -------------------------------------------------------------------------
-  // Client-Side Lichess URL & PGN Game Loader (Instant — Zero Wait!)
+  // Client-Side PGN & FEN Loader (Instant — Zero Wait!)
   // -------------------------------------------------------------------------
 
-  extractLichessId(raw) {
+  /**
+   * Classify a single unified import input into:
+   *   - "empty"
+   *   - "fen"
+   *   - "pgn"
+   *   - "unknown" (with user-facing `error`)
+   */
+  classifyImportInput(raw) {
     const text = (raw || "").trim();
-    const m = /lichess\.org\/(?:game\/)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:[/?#]|$)/.exec(text);
-    if (m) {
-      const gid = m[1];
-      if (!RESERVED_LICHESS_PATHS.has(gid.toLowerCase())) return gid;
-      throw new Error("Enter a Lichess game URL (not a training/study/analysis page).");
-    }
-    if (/^[A-Za-z0-9]{8}(?:[A-Za-z0-9]{4})?$/.test(text) && !RESERVED_LICHESS_PATHS.has(text.slice(0, 8).toLowerCase())) {
-      return text.slice(0, 8);
-    }
-    throw new Error("Enter an 8-character Lichess game ID or URL (e.g. https://lichess.org/pyRqfxay).");
-  }
+    if (!text) return { kind: "empty", value: "" };
 
-  async fetchLichessPgn(rawInput) {
-    const gid = this.extractLichessId(rawInput);
-    const url = `https://lichess.org/game/export/${gid}?clocks=true&evals=false&opening=true`;
-    const resp = await fetch(url, { headers: { Accept: "application/x-chess-pgn" } });
-    if (!resp.ok) throw new Error(`Could not fetch Lichess game '${gid}' (HTTP ${resp.status}).`);
-    const pgn = await resp.text();
-    if (!pgn || !pgn.includes("[Event")) {
-      throw new Error(`Lichess game '${gid}' did not return a valid PGN.`);
+    const isSingleLine = !/[\r\n]/.test(text);
+
+    // 1. FEN position
+    if (this.looksLikeFen(text)) {
+      return { kind: "fen", value: text };
     }
-    return pgn;
+
+    // 2. Reject single-line URLs cleanly before checking PGN heuristics
+    if (isSingleLine && (/^(?:https?:\/\/|www\.)/i.test(text) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*$/i.test(text))) {
+      return {
+        kind: "unknown",
+        value: text,
+        error: "Couldn't recognize that input. Paste a PGN or FEN position.",
+      };
+    }
+
+    // 3. PGN: tag headers, numbered move text, or bare SAN moves from starting position
+    if (/^\s*\[[A-Za-z0-9_]+\s+"[^"]*"\]/m.test(text)) {
+      return { kind: "pgn", value: text };
+    }
+    if (/(?:^|\s)\d+\.(?:\.\.)?\s*(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?=\s|$|[!?.,;})])/.test(text)) {
+      return { kind: "pgn", value: text };
+    }
+
+    const { moves } = parsePgnMainline(text);
+    if (moves.length > 0) {
+      const sanRe = /^(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?$/;
+      const sample = moves.slice(0, 4);
+      if (sample.every((m) => sanRe.test(m.san))) {
+        try {
+          const probe = new Chess();
+          if (probe.move(sample[0].san, { strict: false })) {
+            return { kind: "pgn", value: text };
+          }
+        } catch (_e) {
+          // fall through to unknown
+        }
+      }
+    }
+
+    return {
+      kind: "unknown",
+      value: text,
+      error: "Couldn't recognize that input. Paste a PGN or FEN position.",
+    };
   }
 
   /**
@@ -1403,7 +1434,7 @@ class LiveTwoBarsEngine {
    */
   parsePgnToLiveGame(pgnText) {
     const cleanPgn = (pgnText || "").trim();
-    if (!cleanPgn) throw new Error("Provide either a PGN string or a Lichess game URL/ID.");
+    if (!cleanPgn) throw new Error("Provide a PGN string.");
 
     const { headers, moves, resultMarker } = parsePgnMainline(cleanPgn);
 
